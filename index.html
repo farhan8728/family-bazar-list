@@ -9,14 +9,28 @@
 </head>
 <body>
   <main class="app">
-    <header class="topbar">
-      <div>
-        <p class="eyebrow">FAMILY SHOPPING</p>
-        <h1>বাজারের তালিকা <span>🛒</span></h1>
-        <p class="subtitle">একই তালিকা — দুজনের মোবাইলে</p>
-      </div>
-      <button id="logoutBtn" class="btn btn-light hidden" type="button">লগ আউট</button>
-    </header>
+    <div class="app-header">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">FAMILY SHOPPING</p>
+          <h1>বাজারের তালিকা <span>🛒</span></h1>
+          <p class="subtitle">একই তালিকা — দুজনের মোবাইলে</p>
+        </div>
+        <button id="logoutBtn" class="btn btn-light hidden" type="button">লগ আউট</button>
+      </header>
+
+      <nav id="categoryNav" class="category-nav hidden" aria-label="বাজারের ধরন">
+        <button class="category-btn active" type="button" data-category="normal">
+          <span>🛒</span><span>সাধারণ বাজার</span>
+        </button>
+        <button class="category-btn" type="button" data-category="grocery">
+          <span>🥬</span><span>মুদি বাজার</span>
+        </button>
+        <button class="category-btn" type="button" data-category="medicine">
+          <span>💊</span><span>ঔষধের তালিকা</span>
+        </button>
+      </nav>
+    </div>
 
     <section id="loginPanel" class="panel login-panel">
       <div class="login-icon">🔐</div>
@@ -43,26 +57,35 @@
         <div class="section-heading">
           <div>
             <h2 id="formTitle">নতুন পণ্য যোগ করুন</h2>
-            <p class="muted small">পণ্যের নাম ও পরিমাণ লিখুন</p>
+            <p class="muted small">পণ্যের নাম, পরিমাণ ও একক লিখুন</p>
           </div>
           <span class="add-symbol">＋</span>
         </div>
         <form id="itemForm">
           <input type="hidden" id="editingId">
           <label for="itemName">পণ্যের নাম</label>
-          <input id="itemName" type="text" maxlength="70" placeholder="যেমন: আলু" required>
+          <input id="itemName" type="text" maxlength="70" placeholder="পণ্যের নাম" required>
           <div class="input-row">
             <div class="qty-field">
               <label for="itemQty">পরিমাণ</label>
-              <input id="itemQty" type="text" maxlength="20" placeholder="যেমন: ১" required>
+              <input id="itemQty" type="text" maxlength="20" placeholder="পরিমাণ" required>
             </div>
             <div class="unit-field">
               <label for="itemUnit">একক</label>
-              <select id="itemUnit">
-                <option>কেজি</option><option>গ্রাম</option><option>লিটার</option>
-                <option>টি</option><option>ডজন</option><option>প্যাকেট</option>
-                <option>বোতল</option><option>হালি</option><option>বস্তা</option>
-                <option>অন্যান্য</option>
+              <select id="itemUnit" required>
+                <option value="" selected disabled>একক নির্বাচন করুন</option>
+                <option value="কেজি">কেজি</option>
+                <option value="গ্রাম">গ্রাম</option>
+                <option value="লিটার">লিটার</option>
+                <option value="টি">টি (পিস)</option>
+                <option value="ডজন">ডজন</option>
+                <option value="প্যাকেট">প্যাকেট</option>
+                <option value="বোতল">বোতল</option>
+                <option value="হালি">হালি</option>
+                <option value="বস্তা">বস্তা</option>
+                <option value="পাতা">পাতা</option>
+                <option value="বক্স">বক্স</option>
+                <option value="অন্যান্য">অন্যান্য</option>
               </select>
             </div>
           </div>
@@ -77,7 +100,7 @@
       <section class="panel list-panel">
         <div class="list-heading">
           <div>
-            <h2>বাজারের লিস্ট</h2>
+            <h2 id="listTitle">সাধারণ বাজারের তালিকা</h2>
             <p class="muted small">একজন পরিবর্তন করলে অন্যজনও সঙ্গে সঙ্গে দেখবেন</p>
           </div>
           <button id="clearAllBtn" class="btn btn-danger-outline" type="button">সব মুছুন</button>
