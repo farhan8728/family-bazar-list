@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#166534">
+  <title>Family Bazar List</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">FAMILY SHOPPING</p>
+        <h1>বাজারের তালিকা <span>🛒</span></h1>
+        <p class="subtitle">একই তালিকা — দুজনের মোবাইলে</p>
+      </div>
+      <button id="logoutBtn" class="btn btn-light hidden" type="button">লগ আউট</button>
+    </header>
+
+    <section id="loginPanel" class="panel login-panel">
+      <div class="login-icon">🔐</div>
+      <h2>লগইন করুন</h2>
+      <p class="muted">আপনি ও আপনার স্ত্রী একই অ্যাকাউন্ট দিয়ে লগইন করলে একই বাজারের তালিকা দেখতে ও আপডেট করতে পারবেন।</p>
+      <form id="loginForm">
+        <label for="email">ইমেইল</label>
+        <input id="email" type="email" autocomplete="username" placeholder="আপনার ইমেইল" required>
+        <label for="password">পাসওয়ার্ড</label>
+        <input id="password" type="password" autocomplete="current-password" placeholder="পাসওয়ার্ড" required>
+        <button class="btn btn-primary full" type="submit">লগইন</button>
+      </form>
+      <p id="loginMessage" class="message" role="status"></p>
+    </section>
+
+    <section id="listPanel" class="hidden">
+      <div class="stats">
+        <div class="stat-card"><span>মোট পণ্য</span><strong id="totalCount">0</strong></div>
+        <div class="stat-card"><span>কেনা হয়েছে</span><strong id="doneCount">0</strong></div>
+        <div class="stat-card"><span>বাকি</span><strong id="leftCount">0</strong></div>
+      </div>
+
+      <section class="panel">
+        <div class="section-heading">
+          <div>
+            <h2 id="formTitle">নতুন পণ্য যোগ করুন</h2>
+            <p class="muted small">পণ্যের নাম ও পরিমাণ লিখুন</p>
+          </div>
+          <span class="add-symbol">＋</span>
+        </div>
+        <form id="itemForm">
+          <input type="hidden" id="editingId">
+          <label for="itemName">পণ্যের নাম</label>
+          <input id="itemName" type="text" maxlength="70" placeholder="যেমন: আলু" required>
+          <div class="input-row">
+            <div class="qty-field">
+              <label for="itemQty">পরিমাণ</label>
+              <input id="itemQty" type="text" maxlength="20" placeholder="যেমন: ১" required>
+            </div>
+            <div class="unit-field">
+              <label for="itemUnit">একক</label>
+              <select id="itemUnit">
+                <option>কেজি</option><option>গ্রাম</option><option>লিটার</option>
+                <option>টি</option><option>ডজন</option><option>প্যাকেট</option>
+                <option>বোতল</option><option>হালি</option><option>বস্তা</option>
+                <option>অন্যান্য</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-actions">
+            <button id="saveBtn" class="btn btn-primary" type="submit">＋ তালিকায় যোগ করুন</button>
+            <button id="cancelEditBtn" class="btn btn-light hidden" type="button">বাতিল</button>
+          </div>
+        </form>
+        <p id="appMessage" class="message" role="status"></p>
+      </section>
+
+      <section class="panel list-panel">
+        <div class="list-heading">
+          <div>
+            <h2>বাজারের লিস্ট</h2>
+            <p class="muted small">একজন পরিবর্তন করলে অন্যজনও সঙ্গে সঙ্গে দেখবেন</p>
+          </div>
+          <button id="clearAllBtn" class="btn btn-danger-outline" type="button">সব মুছুন</button>
+        </div>
+        <div class="progress-wrap">
+          <div class="progress-label"><span>কেনাকাটার অগ্রগতি</span><strong id="progressText">0%</strong></div>
+          <div class="progress-track"><div id="progressBar" class="progress-bar"></div></div>
+        </div>
+        <div id="itemsList" class="items-list">
+          <div class="empty-state"><span>🧺</span><strong>এখনো কোনো পণ্য যোগ করা হয়নি</strong><p>উপরের ফর্ম থেকে বাজারের পণ্য যোগ করুন।</p></div>
+        </div>
+      </section>
+      <p class="footer-note">🔄 Live Sync চালু আছে · Firebase Database</p>
+    </section>
+  </main>
+  <div id="toast" class="toast" role="status"></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
