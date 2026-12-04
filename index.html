@@ -4,7 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#166534">
+  <meta name="description" content="একই বাজারের তালিকা পরিবারের একাধিক ডিভাইসে ব্যবহার করুন।">
   <title>Family Bazar List</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon-192.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -20,22 +23,16 @@
       </header>
 
       <nav id="categoryNav" class="category-nav hidden" aria-label="বাজারের ধরন">
-        <button class="category-btn active" type="button" data-category="normal">
-          <span>🛒</span><span>সাধারণ বাজার</span>
-        </button>
-        <button class="category-btn" type="button" data-category="grocery">
-          <span>🥬</span><span>মুদি বাজার</span>
-        </button>
-        <button class="category-btn" type="button" data-category="medicine">
-          <span>💊</span><span>ঔষধের তালিকা</span>
-        </button>
+        <button class="category-btn active" type="button" data-category="normal"><span>🛒</span><span>সাধারণ বাজার</span></button>
+        <button class="category-btn" type="button" data-category="grocery"><span>🥬</span><span>কাঁচা বাজার</span></button>
+        <button class="category-btn" type="button" data-category="medicine"><span>💊</span><span>ঔষধের তালিকা</span></button>
       </nav>
     </div>
 
     <section id="loginPanel" class="panel login-panel">
       <div class="login-icon">🔐</div>
       <h2>লগইন করুন</h2>
-      <p class="muted">আপনি ও আপনার স্ত্রী একই অ্যাকাউন্ট দিয়ে লগইন করলে একই বাজারের তালিকা দেখতে ও আপডেট করতে পারবেন।</p>
+      <p class="muted">আপনি ও আপনার স্ত্রী একই Firebase অ্যাকাউন্ট দিয়ে লগইন করলে একই বাজারের তালিকা দেখতে ও আপডেট করতে পারবেন।</p>
       <form id="loginForm">
         <label for="email">ইমেইল</label>
         <input id="email" type="email" autocomplete="username" placeholder="আপনার ইমেইল" required>
@@ -47,6 +44,14 @@
     </section>
 
     <section id="listPanel" class="hidden">
+      <section id="notificationBar" class="notification-bar hidden">
+        <div class="notification-copy">
+          <strong>🔔 নোটিফিকেশন</strong>
+          <span id="notificationStatus">এই ডিভাইসে নোটিফিকেশন চালু করুন</span>
+        </div>
+        <button id="enableNotificationsBtn" class="btn btn-notify" type="button">চালু করুন</button>
+      </section>
+
       <div class="stats">
         <div class="stat-card"><span>মোট পণ্য</span><strong id="totalCount">0</strong></div>
         <div class="stat-card"><span>কেনা হয়েছে</span><strong id="doneCount">0</strong></div>
@@ -55,10 +60,7 @@
 
       <section class="panel">
         <div class="section-heading">
-          <div>
-            <h2 id="formTitle">নতুন পণ্য যোগ করুন</h2>
-            <p class="muted small">পণ্যের নাম, পরিমাণ ও একক লিখুন</p>
-          </div>
+          <div><h2 id="formTitle">নতুন পণ্য যোগ করুন</h2><p class="muted small">পণ্যের নাম, পরিমাণ ও একক লিখুন</p></div>
           <span class="add-symbol">＋</span>
         </div>
         <form id="itemForm">
@@ -74,18 +76,12 @@
               <label for="itemUnit">একক</label>
               <select id="itemUnit" required>
                 <option value="" selected disabled>একক নির্বাচন করুন</option>
-                <option value="কেজি">কেজি</option>
-                <option value="গ্রাম">গ্রাম</option>
-                <option value="লিটার">লিটার</option>
-                <option value="টি">টি (পিস)</option>
-                <option value="ডজন">ডজন</option>
-                <option value="প্যাকেট">প্যাকেট</option>
-                <option value="বোতল">বোতল</option>
-                <option value="হালি">হালি</option>
-                <option value="বস্তা">বস্তা</option>
-                <option value="পাতা">পাতা</option>
-                <option value="বক্স">বক্স</option>
-                <option value="অন্যান্য">অন্যান্য</option>
+                <option value="কেজি">কেজি</option><option value="গ্রাম">গ্রাম</option>
+                <option value="লিটার">লিটার</option><option value="টি">টি (পিস)</option>
+                <option value="ডজন">ডজন</option><option value="প্যাকেট">প্যাকেট</option>
+                <option value="বোতল">বোতল</option><option value="হালি">হালি</option>
+                <option value="বস্তা">বস্তা</option><option value="পাতা">পাতা</option>
+                <option value="বক্স">বক্স</option><option value="অন্যান্য">অন্যান্য</option>
               </select>
             </div>
           </div>
@@ -99,10 +95,7 @@
 
       <section class="panel list-panel">
         <div class="list-heading">
-          <div>
-            <h2 id="listTitle">সাধারণ বাজারের তালিকা</h2>
-            <p class="muted small">একজন পরিবর্তন করলে অন্যজনও সঙ্গে সঙ্গে দেখবেন</p>
-          </div>
+          <div><h2 id="listTitle">সাধারণ বাজারের তালিকা</h2><p class="muted small">একজন পরিবর্তন করলে অন্যজনও সঙ্গে সঙ্গে দেখবেন</p></div>
           <button id="clearAllBtn" class="btn btn-danger-outline" type="button">সব মুছুন</button>
         </div>
         <div class="progress-wrap">

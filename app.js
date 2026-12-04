@@ -1,4 +1,4 @@
-// Firebase Configuration
+// Family Bazar List - Firebase + Firestore + Web Push
 const firebaseConfig = {
   apiKey: "AIzaSyBvG3fKN_b3no11a4DHQmQD9LUrzwtn5J8",
   authDomain: "family-bazar-list.firebaseapp.com",
@@ -9,17 +9,17 @@ const firebaseConfig = {
   measurementId: "G-S0158QK26D"
 };
 
+const VAPID_PUBLIC_KEY = "BEkH4s34bTH3f9rKMClGALbeBVyixgA9OP9osFsLr5fSDMXYwo9Vy9irEr2IQtrO0Wgs61N-q-Tlxurd05ALH2w";
+
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
-import {
-  getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut
-} from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
+import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
 import {
   getFirestore, collection, addDoc, updateDoc, deleteDoc, doc,
-  onSnapshot, query, orderBy, writeBatch, serverTimestamp
+  onSnapshot, query, orderBy, writeBatch, serverTimestamp, setDoc
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+import { getMessaging, isSupported, getToken, onMessage } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-messaging.js";
 
-const $ = (id) => document.getElementById(id);
-
+const $ = id => document.getElementById(id);
 const loginPanel = $("loginPanel");
 const listPanel = $("listPanel");
 const loginForm = $("loginForm");
@@ -30,7 +30,7 @@ const categoryNav = $("categoryNav");
 
 const categories = {
   normal: { label: "সাধারণ বাজার", empty: "সাধারণ বাজারের তালিকায় এখনো কোনো পণ্য নেই" },
-  grocery: { label: "মুদি বাজার", empty: "মুদি বাজারের তালিকায় এখনো কোনো পণ্য নেই" },
+  grocery: { label: "কাঁচা বাজার", empty: "কাঁচা বাজারের তালিকায় এখনো কোনো পণ্য নেই" },
   medicine: { label: "ঔষধের তালিকা", empty: "ঔষধের তালিকায় এখনো কোনো পণ্য নেই" }
 };
 
@@ -38,15 +38,27 @@ let auth, db, unsubscribeItems = null;
 let allItems = [];
 let currentItems = [];
 let activeCategory = "normal";
+let messaging = null;
+let foregroundListenerAttached = false;
+
+function getDeviceId() {
+  let id = localStorage.getItem("familyBazarDeviceId");
+  if (!id) {
+    id = crypto.randomUUID ? crypto.randomUUID() : `device-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    localStorage.setItem("familyBazarDeviceId", id);
+  }
+  return id;
+}
 
 function showToast(message) {
   toast.textContent = message;
   toast.classList.add("show");
-  setTimeout(() => toast.classList.remove("show"), 2400);
+  setTimeout(() => toast.classList.remove("show"), 2600);
 }
 
 function setMessage(id, message) {
-  $(id).textContent = message;
+  const el = $(id);
+  if (el) el.textContent = message;
 }
 
 function itemsCollection() {
@@ -59,10 +71,7 @@ function itemDocument(itemId) {
 
 function setActiveCategory(category) {
   if (!categories[category]) return;
-
-  // ক্যাটাগরি বদলালে অসম্পূর্ণ এডিট ফর্ম পরিষ্কার হবে
   if ($("editingId").value) resetItemForm();
-
   activeCategory = category;
 
   document.querySelectorAll(".category-btn").forEach(button => {
@@ -80,9 +89,86 @@ document.querySelectorAll(".category-btn").forEach(button => {
   button.addEventListener("click", () => setActiveCategory(button.dataset.category));
 });
 
+// Foreground notifications (when the app tab is open)
+function attachForegroundNotificationListener() {
+  if (!messaging || foregroundListenerAttached) return;
+  onMessage(messaging, payload => {
+    const title = payload.notification?.title || payload.data?.title || "Family Bazar List";
+    const body = payload.notification?.body || payload.data?.body || "নতুন বাজারের আপডেট এসেছে";
+    showToast(`${title}: ${body}`);
+  });
+  foregroundListenerAttached = true;
+}
+
+async function enablePushNotifications() {
+  const button = $("enableNotificationsBtn");
+  const status = $("notificationStatus");
+
+  if (!("Notification" in window) || !("serviceWorker" in navigator)) {
+    status.textContent = "এই ব্রাউজারে Web Push সমর্থিত নয়। Chrome ব্যবহার করুন।";
+    return;
+  }
+
+  button.disabled = true;
+  status.textContent = "নোটিফিকেশন চালু হচ্ছে...";
+  let pushStep = "Browser permission";
+
+  try {
+    const permission = await Notification.requestPermission();
+    if (permission !== "granted") {
+      status.textContent = "Permission দেওয়া হয়নি। Browser settings থেকে Allow করুন।";
+      return;
+    }
+
+    pushStep = "Firebase Messaging support check";
+    if (!(await isSupported())) {
+      throw new Error("এই browser/device-এ Firebase Messaging supported নয়");
+    }
+
+    // Register the classic native service worker.
+    pushStep = "Service Worker registration";
+    const registration = await navigator.serviceWorker.register("./firebase-messaging-sw.js");
+    await navigator.serviceWorker.ready;
+
+    pushStep = "FCM token generation";
+    messaging = getMessaging();
+    attachForegroundNotificationListener();
+
+    const token = await getToken(messaging, {
+      vapidKey: VAPID_PUBLIC_KEY,
+      serviceWorkerRegistration: registration
+    });
+
+    if (!token) throw new Error("FCM token পাওয়া যায়নি। আবার চেষ্টা করুন।");
+
+    pushStep = "Firestore token save (pushDevices)";
+    if (!auth?.currentUser) {
+      throw new Error("Firebase login session পাওয়া যায়নি। আবার লগইন করুন।");
+    }
+
+    await setDoc(doc(db, "pushDevices", getDeviceId()), {
+      token,
+      deviceId: getDeviceId(),
+      updatedAt: serverTimestamp(),
+      userAgent: navigator.userAgent
+    }, { merge: true });
+
+    status.textContent = "এই ডিভাইসে নোটিফিকেশন চালু আছে ✅";
+    button.textContent = "চালু হয়েছে";
+    showToast("নোটিফিকেশন সফলভাবে চালু হয়েছে");
+  } catch (error) {
+    console.error("Push notification setup error at [" + pushStep + "]:", error);
+    status.textContent = "চালু হয়নি (" + pushStep + "): " + (error.message || "সমস্যা হয়েছে");
+    showToast("সমস্যার ধাপ: " + pushStep);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+$("enableNotificationsBtn").addEventListener("click", enablePushNotifications);
+
 function firebaseConfigured() {
-  return firebaseConfig.apiKey !== "PASTE_YOUR_API_KEY" &&
-         firebaseConfig.projectId !== "PASTE_YOUR_PROJECT_ID";
+  return Boolean(firebaseConfig.apiKey && firebaseConfig.projectId);
 }
 
 if (!firebaseConfigured()) {
@@ -95,12 +181,19 @@ if (!firebaseConfigured()) {
   auth = getAuth(app);
   db = getFirestore(app);
 
-  onAuthStateChanged(auth, user => {
+  onAuthStateChanged(auth, async user => {
     if (user) {
       loginPanel.classList.add("hidden");
       listPanel.classList.remove("hidden");
       categoryNav.classList.remove("hidden");
+      $("notificationBar").classList.remove("hidden");
       $("logoutBtn").classList.remove("hidden");
+
+      if ("Notification" in window && Notification.permission === "granted") {
+        $("notificationStatus").textContent = "Permission দেওয়া আছে। নোটিফিকেশন রেজিস্টার করতে চাইলে চালু করুন চাপুন।";
+        $("enableNotificationsBtn").textContent = "আবার চালু করুন";
+      }
+
       listenToItems();
       setActiveCategory(activeCategory);
     } else {
@@ -111,12 +204,13 @@ if (!firebaseConfigured()) {
       loginPanel.classList.remove("hidden");
       listPanel.classList.add("hidden");
       categoryNav.classList.add("hidden");
+      $("notificationBar").classList.add("hidden");
       $("logoutBtn").classList.add("hidden");
     }
   });
 }
 
-loginForm.addEventListener("submit", async (event) => {
+loginForm.addEventListener("submit", async event => {
   event.preventDefault();
   if (!auth) return;
 
@@ -136,14 +230,11 @@ loginForm.addEventListener("submit", async (event) => {
 });
 
 $("logoutBtn").addEventListener("click", async () => {
-  if (auth && confirm("আপনি কি লগ আউট করতে চান?")) {
-    await signOut(auth);
-  }
+  if (auth && confirm("আপনি কি লগ আউট করতে চান?")) await signOut(auth);
 });
 
 function listenToItems() {
   if (unsubscribeItems) unsubscribeItems();
-
   const q = query(itemsCollection(), orderBy("createdAt", "asc"));
 
   unsubscribeItems = onSnapshot(q, snapshot => {
@@ -155,33 +246,24 @@ function listenToItems() {
 }
 
 function renderItems() {
-  // আগের ডেটায় category না থাকলে সেটিকে সাধারণ বাজার হিসেবে ধরা হবে
   currentItems = allItems.filter(item => (item.category || "normal") === activeCategory);
 
   const total = currentItems.length;
   const done = currentItems.filter(item => item.purchased).length;
-  const left = total - done;
-
   $("totalCount").textContent = total;
   $("doneCount").textContent = done;
-  $("leftCount").textContent = left;
+  $("leftCount").textContent = total - done;
 
   const percent = total ? Math.round(done / total * 100) : 0;
   $("progressText").textContent = percent + "%";
   $("progressBar").style.width = percent + "%";
 
   if (!total) {
-    itemsList.innerHTML = `
-      <div class="empty-state">
-        <span>🧺</span>
-        <strong>${categories[activeCategory].empty}</strong>
-        <p>উপরের ফর্ম থেকে পণ্য যোগ করুন।</p>
-      </div>`;
+    itemsList.innerHTML = `<div class="empty-state"><span>🧺</span><strong>${categories[activeCategory].empty}</strong><p>উপরের ফর্ম থেকে পণ্য যোগ করুন।</p></div>`;
     return;
   }
 
   itemsList.innerHTML = "";
-
   currentItems.forEach(item => {
     const row = document.createElement("div");
     row.className = "item" + (item.purchased ? " purchased" : "");
@@ -203,7 +285,6 @@ function renderItems() {
     const qty = document.createElement("div");
     qty.className = "item-qty";
     qty.textContent = `${item.quantity} ${item.unit || ""}`.trim();
-
     main.append(name, qty);
 
     const actions = document.createElement("div");
@@ -231,7 +312,7 @@ function renderItems() {
   });
 }
 
-itemForm.addEventListener("submit", async (event) => {
+itemForm.addEventListener("submit", async event => {
   event.preventDefault();
 
   const name = $("itemName").value.trim();
@@ -260,6 +341,7 @@ itemForm.addEventListener("submit", async (event) => {
         unit,
         category: activeCategory,
         purchased: false,
+        sourceDeviceId: getDeviceId(),
         createdAt: serverTimestamp()
       });
       showToast("তালিকায় পণ্য যোগ হয়েছে");
@@ -277,11 +359,9 @@ function startEdit(item) {
   $("itemName").value = item.name;
   $("itemQty").value = item.quantity;
   $("itemUnit").value = item.unit || "";
-
   $("formTitle").textContent = "পণ্য এডিট করুন";
   $("saveBtn").textContent = "পরিবর্তন সেভ করুন";
   $("cancelEditBtn").classList.remove("hidden");
-
   $("itemName").focus();
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
@@ -291,7 +371,6 @@ function resetItemForm() {
   $("editingId").value = "";
   $("itemQty").value = "";
   $("itemUnit").value = "";
-
   $("formTitle").textContent = categories[activeCategory].label + " যোগ করুন";
   $("saveBtn").textContent = "＋ তালিকায় যোগ করুন";
   $("cancelEditBtn").classList.add("hidden");
@@ -312,7 +391,6 @@ async function togglePurchased(item) {
 
 async function removeItem(item) {
   if (!confirm(`"${item.name}" তালিকা থেকে মুছে ফেলবেন?`)) return;
-
   try {
     await deleteDoc(itemDocument(item.id));
     if ($("editingId").value === item.id) resetItemForm();
@@ -324,23 +402,15 @@ async function removeItem(item) {
 
 $("clearAllBtn").addEventListener("click", async () => {
   if (!currentItems.length) return showToast("এই তালিকায় কোনো পণ্য নেই");
-
-  if (!confirm(`সতর্কতা: ${categories[activeCategory].label}-এর সব পণ্য স্থায়ীভাবে মুছে যাবে। নিশ্চিত?`)) {
-    return;
-  }
+  if (!confirm(`সতর্কতা: ${categories[activeCategory].label}-এর সব পণ্য স্থায়ীভাবে মুছে যাবে। নিশ্চিত?`)) return;
 
   $("clearAllBtn").disabled = true;
-
   try {
-    // শুধু বর্তমানে নির্বাচিত ক্যাটাগরির পণ্য মুছবে
     for (let i = 0; i < currentItems.length; i += 450) {
       const batch = writeBatch(db);
-      currentItems.slice(i, i + 450).forEach(item => {
-        batch.delete(itemDocument(item.id));
-      });
+      currentItems.slice(i, i + 450).forEach(item => batch.delete(itemDocument(item.id)));
       await batch.commit();
     }
-
     resetItemForm();
     showToast("এই ক্যাটাগরির সব পণ্য মুছে ফেলা হয়েছে");
   } catch (error) {
@@ -352,10 +422,7 @@ $("clearAllBtn").addEventListener("click", async () => {
 
 function friendlyError(error) {
   const code = error.code || "";
-
-  if (code.includes("invalid-credential") || code.includes("wrong-password") || code.includes("user-not-found")) {
-    return "ইমেইল অথবা পাসওয়ার্ড সঠিক নয়।";
-  }
+  if (code.includes("invalid-credential") || code.includes("wrong-password") || code.includes("user-not-found")) return "ইমেইল অথবা পাসওয়ার্ড সঠিক নয়।";
   if (code.includes("too-many-requests")) return "অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।";
   if (code.includes("network-request-failed")) return "ইন্টারনেট সংযোগ পরীক্ষা করুন।";
   return error.message || "লগইন করা যায়নি।";
